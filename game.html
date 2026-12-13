@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumenfall — The Neon Temple Maze</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: #e8f6ff;
+    background:
+      radial-gradient(1100px 520px at 18% -8%, rgba(20,184,166,.34), transparent 60%),
+      radial-gradient(900px 520px at 88% 0%, rgba(124,58,237,.36), transparent 60%),
+      radial-gradient(760px 620px at 50% 115%, rgba(245,158,11,.20), transparent 62%),
+      linear-gradient(160deg, #050914 0%, #081426 46%, #0b0a24 100%);
+    padding: 18px 14px 26px;
+    overflow-x: hidden;
+  }
+  .stars { position: fixed; inset: 0; pointer-events: none; opacity: .8; }
+  .wrap { position: relative; max-width: 1060px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 12px; }
+  .kicker {
+    letter-spacing: .42em; font-size: 11px; font-weight: 700; color: #5eead4;
+    text-transform: uppercase; text-indent: .42em;
+  }
+  h1 {
+    font-size: clamp(38px, 6.4vw, 64px); line-height: 1.02; font-weight: 900;
+    letter-spacing: .06em;
+    background: linear-gradient(92deg, #fef9c3 0%, #fbbf24 26%, #2dd4bf 58%, #a78bfa 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 22px rgba(45,212,191,.35));
+  }
+  .tag { color: #b9d7ea; font-size: clamp(13px, 2vw, 16px); margin-top: 4px; }
+  .tag b { color: #fde68a; }
+  .hud {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 14px 0 10px;
+  }
+  .chip {
+    min-width: 104px; text-align: center; padding: 7px 12px 8px; border-radius: 14px;
+    background: linear-gradient(180deg, rgba(15,42,67,.88), rgba(8,20,38,.88));
+    border: 1px solid rgba(94,234,212,.35);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.10);
+  }
+  .chip .lab { display: block; font-size: 10px; letter-spacing: .28em; color: #7dd3fc; font-weight: 800; }
+  .chip .val { display: block; font-size: 21px; font-weight: 900; color: #fff7d6; line-height: 1.15; }
+  .chip.hearts .val { color: #fb7185; letter-spacing: .12em; }
+  .chip.keychip .val { color: #fbbf24; }
+  .stage {
+    position: relative; border-radius: 22px; padding: 10px;
+    background: linear-gradient(150deg, rgba(45,212,191,.55), rgba(124,58,237,.45) 55%, rgba(245,158,11,.5));
+    box-shadow: 0 24px 70px rgba(0,0,0,.55), 0 0 44px rgba(45,212,191,.22);
+  }
+  .stage-inner { position: relative; border-radius: 14px; overflow: hidden; background: #04101f; }
+  canvas { display: block; width: 100%; height: auto; }
+  .banner {
+    position: absolute; left: 50%; top: 16px; transform: translateX(-50%);
+    padding: 8px 20px; border-radius: 999px; white-space: nowrap;
+    background: rgba(4,18,32,.78); border: 1px solid rgba(253,224,71,.55);
+    color: #fef3c7; font-weight: 800; letter-spacing: .14em; font-size: clamp(12px, 2.2vw, 16px);
+    box-shadow: 0 0 26px rgba(245,158,11,.35); transition: opacity .5s ease; pointer-events: none;
+  }
+  .toast {
+    position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+    padding: 8px 18px; border-radius: 999px; white-space: nowrap; max-width: 94%;
+    background: rgba(4,18,32,.82); border: 1px solid rgba(94,234,212,.5);
+    color: #ccfbf1; font-weight: 700; font-size: clamp(12px, 2vw, 15px);
+    transition: opacity .4s ease; pointer-events: none;
+  }
+  .overlay {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: radial-gradient(620px 380px at 50% 44%, rgba(8,30,52,.62), rgba(2,8,20,.88));
+    text-align: center; padding: 20px;
+  }
+  .overlay.show { display: flex; }
+  .card {
+    max-width: 520px; padding: 30px 38px; border-radius: 22px;
+    background: linear-gradient(180deg, rgba(13,38,64,.96), rgba(7,18,36,.96));
+    border: 1px solid rgba(253,224,71,.55);
+    box-shadow: 0 0 54px rgba(45,212,191,.30), 0 24px 60px rgba(0,0,0,.6);
+  }
+  .card h2 { font-size: clamp(28px, 5vw, 42px); letter-spacing: .05em; color: #fde68a; margin-bottom: 8px; }
+  .card p { color: #c7e6f5; line-height: 1.55; margin-bottom: 14px; }
+  .card .stats { color: #5eead4; font-weight: 800; letter-spacing: .06em; margin-bottom: 18px; }
+  button.cta {
+    cursor: pointer; border: 0; border-radius: 999px; padding: 13px 30px;
+    font: inherit; font-weight: 900; letter-spacing: .1em; font-size: 16px; color: #231303;
+    background: linear-gradient(92deg, #fde68a, #f59e0b 55%, #2dd4bf);
+    box-shadow: 0 10px 30px rgba(245,158,11,.4);
+  }
+  button.cta:hover { filter: brightness(1.08); }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
+    margin-top: 14px;
+  }
+  .how {
+    flex: 1 1 520px; color: #b9d7ea; line-height: 1.65; font-size: 14.5px;
+    background: rgba(7,22,40,.66); border: 1px solid rgba(125,211,252,.24);
+    border-radius: 16px; padding: 12px 16px;
+  }
+  .how b { color: #fef3c7; }
+  kbd {
+    display: inline-block; min-width: 24px; text-align: center; padding: 1px 7px; border-radius: 6px;
+    background: #0e2a44; border: 1px solid rgba(125,211,252,.45); border-bottom-width: 3px;
+    color: #e0f2fe; font: 700 12px/1.5 inherit;
+  }
+  .pad { display: grid; grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(3, 54px); gap: 6px; }
+  .pad button {
+    cursor: pointer; border-radius: 14px; border: 1px solid rgba(94,234,212,.45);
+    background: linear-gradient(180deg, rgba(16,52,80,.95), rgba(8,26,46,.95));
+    color: #99f6e4; font-size: 21px; font-weight: 900; touch-action: none; user-select: none;
+    box-shadow: 0 6px 18px rgba(0,0,0,.4);
+  }
+  .pad button:active { background: linear-gradient(180deg, #155e75, #0e3a52); color: #fef9c3; }
+  .pad .blank { visibility: hidden; }
+  footer { text-align: center; color: #6f93ad; font-size: 12.5px; margin-top: 16px; letter-spacing: .04em; }
+</style>
+</head>
+<body>
+<canvas class="stars" id="stars"></canvas>
+<div class="wrap">
+  <header>
+    <div class="kicker">The Neon Temple Maze</div>
+    <h1>LUMENFALL</h1>
+    <p class="tag">Steal the <b>golden key</b>, dodge the <b>wraiths</b>, and escape through the <b>sealed portal</b> — before the temple takes your light.</p>
+  </header>
+
+  <div class="hud">
+    <div class="chip"><span class="lab">LEVEL</span><span class="val" id="hLevel">1</span></div>
+    <div class="chip"><span class="lab">SCORE</span><span class="val" id="hScore">0</span></div>
+    <div class="chip"><span class="lab">TIME</span><span class="val" id="hTime">0:00</span></div>
+    <div class="chip"><span class="lab">MOVES</span><span class="val" id="hMoves">0</span></div>
+    <div class="chip"><span class="lab">GEMS</span><span class="val" id="hGems">0/0</span></div>
+    <div class="chip keychip"><span class="lab">KEY</span><span class="val" id="hKey">—</span></div>
+    <div class="chip hearts"><span class="lab">HEARTS</span><span class="val" id="hHearts">♥♥♥</span></div>
+  </div>
+
+  <div class="stage"><div class="stage-inner">
+    <canvas id="game" width="1000" height="640"></canvas>
+    <div class="banner" id="banner">LEVEL 1 · THE SUNKEN GATE</div>
+    <div class="toast" id="toast">Find the golden key, then reach the portal.</div>
+    <div class="overlay" id="overlay"><div class="card">
+      <h2 id="ovTitle">You escaped!</h2>
+      <p id="ovText"></p>
+      <div class="stats" id="ovStats"></div>
+      <button class="cta" id="ovBtn">NEXT LEVEL →</button>
+    </div></div>
+  </div></div>
+
+  <div class="controls">
+    <div class="how">
+      <b>How to play:</b> move with <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> (hold to keep gliding).
+      Grab <b>gems</b> for points, take the <b>golden key</b> to unseal the portal, and never let a <b>wraith</b> or a <b>lava crack</b> touch you — each hit costs a heart.
+      Press <kbd>H</kbd> for a lantern hint (shows the path, −25 pts), <kbd>P</kbd> pause, <kbd>R</kbd> restart level, <kbd>M</kbd> mute. Swipe or use the pad on touch screens.
+      Every level the temple grows larger, darker and hungrier.
+    </div>
+    <div class="pad" id="pad">
+      <span class="blank"></span><button data-dir="0,-1" aria-label="Up">▲</button><span class="blank"></span>
+      <button data-dir="-1,0" aria-label="Left">◀</button><button data-dir="0,1" aria-label="Down">▼</button><button data-dir="1,0" aria-label="Right">▶</button>
+      <span class="blank"></span><button id="hintBtn" aria-label="Hint">✦</button><span class="blank"></span>
+    </div>
+  </div>
+  <footer>A hand-built maze adventure · procedural temple, seeded levels, wraiths that hunt · no downloads, just play</footer>
+</div>
+
+<script>
+"use strict";
+/* ================= Lumenfall — a neon temple maze =================
+   Procedural seeded mazes, smooth gliding movement, a golden key,
+   a sealed portal, hunting wraiths, lava cracks, gems, particles,
+   escalating levels and themes. One file, zero external assets. */
+
+const cv = document.getElementById("game");
+const ctx = cv.getContext("2d");
+const W = cv.width, H = cv.height;
+const $ = id => document.getElementById(id);
+
+/* ---------- seeded random (same temple for every visitor) ---------- */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------- themes: the temple changes its mood each level ---------- */
+const THEMES = [
+  { name: "THE SUNKEN GATE",   wall: "#2dd4bf", wallDeep: "#0f766e", floorA: "#0a2438", floorB: "#081c2e", accent: "#fbbf24", glow: "rgba(45,212,191," },
+  { name: "THE VIOLET ABYSS",  wall: "#a78bfa", wallDeep: "#6d28d9", floorA: "#1b1238", floorB: "#140d2c", accent: "#f0abfc", glow: "rgba(167,139,250," },
+  { name: "THE EMBER VAULT",   wall: "#fb923c", wallDeep: "#c2410c", floorA: "#2b1408", floorB: "#21100a", accent: "#fde68a", glow: "rgba(251,146,60," },
+  { name: "THE EMERALD DEEP",  wall: "#34d399", wallDeep: "#047857", floorA: "#06281e", floorB: "#052018", accent: "#a7f3d0", glow: "rgba(52,211,153," },
+  { name: "THE CRIMSON CHOIR", wall: "#fb7185", wallDeep: "#be123c", floorA: "#2c0d1a", floorB: "#220a15", accent: "#fecdd3", glow: "rgba(251,113,133," },
+  { name: "THE GILDED DARK",   wall: "#facc15", wallDeep: "#a16207", floorA: "#241b06", floorB: "#1c1505", accent: "#fef9c3", glow: "rgba(250,204,21," },
+];
+
+/* ---------- game state ---------- */
+const DIRS = [ {x:0,y:-1}, {x:1,y:0}, {x:0,y:1}, {x:-1,y:0} ]; // N E S W
+let level = 1, score = 0, best = 0;
+try { best = +localStorage.getItem("lumenfall-best") || 0; } catch (e) { best = 0; }
+let cols, rows, cells, cell, ox, oy, theme;
+let player, wraiths, gems, traps, torches, keyCell, portalCell;
+let hasKey, hearts, moves, gemsGot, gemsTotal, elapsed, state, invulnUntil, hintUntil, shake;
+let particles = [], floaters = [], trail = [];
+let held = [], queuedDir = null, lastToast = 0;
+
+function levelSpec(lv) {
+  return {
+    cols: Math.min(13 + lv * 2, 27),
+    rows: Math.min(9 + Math.ceil(lv * 1.4), 19),
+    wraiths: Math.min(1 + Math.floor(lv / 1.5), 7),
+    gems: 6 + lv * 2,
+    traps: Math.min(2 + lv, 12),
+    wraithSpeed: Math.min(2.1 + lv * 0.22, 4.4),   // cells per second
+  };
+}
+
+/* ---------- maze generation: recursive backtracker + loop carving ---------- */
+function genMaze(lv) {
+  const spec = levelSpec(lv);
+  cols = spec.cols; rows = spec.rows;
+  theme = THEMES[(lv - 1) % THEMES.length];
+  const rnd = mulberry32(0x9E3779B9 ^ (lv * 2654435761));
+  cells = [];
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++)
+    cells.push({ x, y, walls: [true, true, true, true], seen: false });
+  const at = (x, y) => (x < 0 || y < 0 || x >= cols || y >= rows) ? null : cells[y * cols + x];
+  const stack = [at(0, 0)]; at(0, 0).seen = true;
+  while (stack.length) {
+    const cur = stack[stack.length - 1];
+    const opts = [];
+    DIRS.forEach((d, i) => { const n = at(cur.x + d.x, cur.y + d.y); if (n && !n.seen) opts.push([i, n]); });
+    if (!opts.length) { stack.pop(); continue; }
+    const [i, nxt] = opts[Math.floor(rnd() * opts.length)];
+    cur.walls[i] = false; nxt.walls[(i + 2) % 4] = false; nxt.seen = true;
+    stack.push(nxt);
+  }
+  // carve extra loops so chases have escape routes
+  const loops = Math.floor(cols * rows * 0.07);
+  for (let k = 0; k < loops; k++) {
+    const c = cells[Math.floor(rnd() * cells.length)];
+    const i = Math.floor(rnd() * 4), d = DIRS[i], n = at(c.x + d.x, c.y + d.y);
+    if (n) { c.walls[i] = false; n.walls[(i + 2) % 4] = false; }
+  }
+  cell = Math.floor(Math.min((W - 36) / cols, (H - 36) / rows));
+  ox = Math.round((W - cell * cols) / 2);
+  oy = Math.round((H - cell * rows) / 2);
+  return { spec, rnd, at };
+}
+
+function bfsDist(sx, sy) {
+  const dist = new Array(cols * rows).fill(-1);
+  const q = [[sx, sy]]; dist[sy * cols + sx] = 0;
+  while (q.length) {
+    const [x, y] = q.shift(), c = cells[y * cols + x];
+    DIRS.forEach((d, i) => {
+      if (c.walls[i]) return;
+      const nx = x + d.x, ny = y + d.y;
+      if (dist[ny * cols + nx] === -1) { dist[ny * cols + nx] = dist[y * cols + x] + 1; q.push([nx, ny]); }
+    });
+  }
+  return dist;
+}
+function bfsPath(sx, sy, tx, ty) {
+  const prev = new Array(cols * rows).fill(-2); prev[sy * cols + sx] = -1;
+  const q = [[sx, sy]];
+  while (q.length) {
+    const [x, y] = q.shift();
+    if (x === tx && y === ty) break;
+    const c = cells[y * cols + x];
+    DIRS.forEach((d, i) => {
+      if (c.walls[i]) return;
+      const nx = x + d.x, ny = y + d.y;
+      if (prev[ny * cols + nx] === -2) { prev[ny * cols + nx] = y * cols + x; q.push([nx, ny]); }
+    });
+  }
+  const path = []; let cur = ty * cols + tx;
+  if (prev[cur] === -2) return path;
+  while (cur !== -1) { path.push({ x: cur % cols, y: Math.floor(cur / cols) }); cur = prev[cur]; }
+  return path.reverse();
+}
+
+function startLevel(lv, keepScore) {
+  const { spec, rnd } = genMaze(lv);
+  const dist = bfsDist(0, 0);
+  const far = cells.map((c, i) => ({ x: c.x, y: c.y, d: dist[i] })).sort((a, b) => b.d - a.d);
+  portalCell = { x: far[0].x, y: far[0].y };
+  // key: far from start AND far from the portal, so the route zig-zags
+  const distP = bfsDist(portalCell.x, portalCell.y);
+  const keyCands = cells.map((c, i) => ({ x: c.x, y: c.y, s: dist[i] + distP[i] * 1.2 }))
+    .filter(c => !(c.x === portalCell.x && c.y === portalCell.y) && !(c.x === 0 && c.y === 0))
+    .sort((a, b) => b.s - a.s);
+  const kp = keyCands[Math.floor(rnd() * Math.min(6, keyCands.length))];
+  keyCell = { x: kp.x, y: kp.y };
+  const taken = new Set(["0,0", portalCell.x + "," + portalCell.y, keyCell.x + "," + keyCell.y]);
+  const freeCell = minDist => {
+    for (let t = 0; t < 300; t++) {
+      const x = Math.floor(rnd() * cols), y = Math.floor(rnd() * rows), k = x + "," + y;
+      if (!taken.has(k) && dist[y * cols + x] >= minDist) { taken.add(k); return { x, y }; }
+    }
+    return null;
+  };
+  gems = []; for (let i = 0; i < spec.gems; i++) { const g = freeCell(3); if (g) gems.push({ ...g, got: false, ph: rnd() * 6.28 }); }
+  traps = []; for (let i = 0; i < spec.traps; i++) { const g = freeCell(5); if (g) traps.push({ ...g, ph: rnd() * 6.28 }); }
+  torches = [];
+  for (let i = 0; i < Math.floor(cols * rows / 14); i++)
+    torches.push({ x: Math.floor(rnd() * cols), y: Math.floor(rnd() * rows), ph: rnd() * 6.28 });
+  wraiths = [];
+  for (let i = 0; i < spec.wraiths; i++) {
+    const s = freeCell(Math.floor(cols * 0.7)) || { x: cols - 1, y: 0 };
+    wraiths.push({ cx: s.x, cy: s.y, fx: s.x, fy: s.y, tx: s.x, ty: s.y, t: 1, speed: spec.wraithSpeed * (0.9 + rnd() * 0.25), ph: rnd() * 6.28, dir: 3 });
+  }
+  player = { cx: 0, cy: 0, fx: 0, fy: 0, tx: 0, ty: 0, t: 1, dir: 1, face: 1 };
+  hasKey = false; hearts = 3; moves = 0; gemsGot = 0; gemsTotal = gems.length;
+  elapsed = 0; state = "play"; invulnUntil = 0; hintUntil = 0; shake = 0;
+  particles = []; floaters = []; trail = []; held = []; queuedDir = null;
+  if (!keepScore) score = 0;
+  $("overlay").classList.remove("show");
+  showBanner("LEVEL " + lv + " · " + theme.name);
+  toast("Find the golden key, then reach the sealed portal.");
+  syncHud();
+}
+
+/* ---------- HUD / messages ---------- */
+function fmtTime(s) { return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0"); }
+function syncHud() {
+  $("hLevel").textContent = level;
+  $("hScore").textContent = score;
+  $("hMoves").textContent = moves;
+  $("hGems").textContent = gemsGot + "/" + gemsTotal;
+  $("hKey").textContent = hasKey ? "◆ HELD" : "—";
+  $("hHearts").textContent = "♥".repeat(Math.max(hearts, 0)) + "♡".repeat(Math.max(3 - hearts, 0));
+}
+let bannerTimer = null;
+function showBanner(txt) {
+  const b = $("banner"); b.textContent = txt; b.style.opacity = 1;
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => { b.style.opacity = 0; }, 2600);
+}
+function toast(txt) {
+  const t = $("toast"); t.textContent = txt; t.style.opacity = 1; lastToast = performance.now();
+}
+
+/* ---------- tiny synth: chimes, thuds, fanfares ---------- */
+let audio = null, muted = false;
+function beep(freq, dur, type, vol, slide) {
+  if (muted) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain(), now = audio.currentTime;
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, now);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, now + dur);
+    g.gain.setValueAtTime(vol || 0.06, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    o.connect(g).connect(audio.destination); o.start(now); o.stop(now + dur);
+  } catch (e) { /* silence is fine */ }
+}
+const sfx = {
+  gem: () => beep(1180, .16, "sine", .05, 1760),
+  key: () => { beep(880, .14, "triangle", .07); setTimeout(() => beep(1318, .22, "triangle", .07), 90); },
+  hurt: () => beep(190, .3, "sawtooth", .06, 70),
+  locked: () => beep(140, .18, "square", .04, 110),
+  win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, .3, "triangle", .07), i * 110)),
+  lose: () => [392, 330, 262, 196].forEach((f, i) => setTimeout(() => beep(f, .34, "triangle", .06), i * 140)),
+};
+
+/* ---------- particles & floating score text ---------- */
+function burst(px, py, color, n, power) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, v = (0.4 + Math.random()) * (power || 90);
+    particles.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40,
+      life: 0, ttl: .55 + Math.random() * .6, r: 1.6 + Math.random() * 3, color });
+  }
+}
+function floater(px, py, txt, color) {
+  floaters.push({ x: px, y: py, txt, color: color || "#fef9c3", life: 0 });
+}
+const pxOf = c => ox + (c.x + .5) * cell;
+const pyOf = c => oy + (c.y + .5) * cell;
+function entityPos(e) {
+  const t = Math.min(e.t, 1), ease = t * t * (3 - 2 * t);
+  return { x: ox + (e.fx + (e.tx - e.fx) * ease + .5) * cell,
+           y: oy + (e.fy + (e.ty - e.fy) * ease + .5) * cell };
+}
+
+/* ---------- movement ---------- */
+function canGo(x, y, dirIdx) { return !cells[y * cols + x].walls[dirIdx]; }
+function tryStep(e, dirIdx, speed) {
+  if (!canGo(e.cx, e.cy, dirIdx)) return false;
+  e.fx = e.cx; e.fy = e.cy;
+  e.tx = e.cx + DIRS[dirIdx].x; e.ty = e.cy + DIRS[dirIdx].y;
+  e.cx = e.tx; e.cy = e.ty; e.t = 0; e.speed = speed; e.dir = dirIdx;
+  return true;
+}
+const PLAYER_SPEED = 6.4; // cells per second — glides, never sluggish
+function playerStep() {
+  if (player.t < 1) return;
+  const want = queuedDir !== null ? queuedDir : (held.length ? held[held.length - 1] : null);
+  if (want === null) return;
+  if (tryStep(player, want, PLAYER_SPEED)) {
+    moves++; player.face = DIRS[want].x !== 0 ? DIRS[want].x : player.face;
+    queuedDir = null; syncHud();
+  } else if (queuedDir !== null) queuedDir = null;
+}
+function wraithStep(w) {
+  if (w.t < 1) return;
+  const distP = bfsDist(player.cx, player.cy);
+  const myDist = distP[w.cy * cols + w.cx];
+  const opts = [0, 1, 2, 3].filter(i => canGo(w.cx, w.cy, i));
+  if (!opts.length) return;
+  let pick;
+  if (myDist >= 0 && myDist <= 8 && Math.random() < 0.82) {
+    // hunt: mostly take the step that closes the distance
+    opts.sort((a, b) => distP[(w.cy + DIRS[a].y) * cols + w.cx + DIRS[a].x]
+                       - distP[(w.cy + DIRS[b].y) * cols + w.cx + DIRS[b].x]);
+    pick = opts[0];
+  } else {
+    const fwd = opts.filter(i => i !== (w.dir + 2) % 4);
+    pick = (fwd.length ? fwd : opts)[Math.floor(Math.random() * (fwd.length ? fwd.length : opts.length))];
+  }
+  tryStep(w, pick, w.speed);
+}
+
+/* ---------- consequences ---------- */
+function hurt(why) {
+  const now = performance.now();
+  if (now < invulnUntil || state !== "play") return;
+  hearts--; shake = 14; sfx.hurt(); syncHud();
+  const p = entityPos(player);
+  burst(p.x, p.y, "#fb7185", 26, 130);
+  if (hearts <= 0) return gameOver();
+  toast(why + " A heart is lost — the lantern pulls you back to the gate.");
+  player.cx = player.tx = player.fx = 0; player.cy = player.ty = player.fy = 0; player.t = 1;
+  invulnUntil = now + 2200;
+}
+function onArrive() {
+  const { cx, cy } = player, p = entityPos(player);
+  for (const g of gems) if (!g.got && g.x === cx && g.y === cy) {
+    g.got = true; gemsGot++; score += 50; sfx.gem();
+    burst(pxOf(g), pyOf(g), "#67e8f9", 16, 80); floater(p.x, p.y - cell * .5, "+50", "#a5f3fc");
+    syncHud();
+  }
+  if (!hasKey && keyCell.x === cx && keyCell.y === cy) {
+    hasKey = true; score += 150; sfx.key();
+    burst(pxOf(keyCell), pyOf(keyCell), "#fbbf24", 34, 120);
+    floater(p.x, p.y - cell * .6, "KEY! +150", "#fde68a");
+    toast("The key is yours — the portal seal is broken. Run!");
+    syncHud();
+  }
+  for (const t of traps) if (t.x === cx && t.y === cy) hurt("Lava crack!");
+  if (portalCell.x === cx && portalCell.y === cy) {
+    if (hasKey) levelClear();
+    else { sfx.locked(); shake = Math.max(shake, 5); toast("Sealed. The portal needs the golden key first."); }
+  }
+}
+function levelClear() {
+  state = "clear";
+  const par = cols * rows * 0.9;
+  const timeBonus = Math.max(0, Math.round((par - elapsed) * 4));
+  const gemBonus = gemsGot === gemsTotal ? 250 : 0;
+  score += 500 + timeBonus + gemBonus;
+  if (score > best) { best = score; try { localStorage.setItem("lumenfall-best", best); } catch (e) {} }
+  sfx.win(); syncHud();
+  const c = { x: pxOf(portalCell), y: pyOf(portalCell) };
+  ["#fbbf24", "#2dd4bf", "#a78bfa", "#fb7185"].forEach((col, i) =>
+    setTimeout(() => burst(c.x, c.y, col, 42, 170), i * 130));
+  $("ovTitle").textContent = "Level " + level + " escaped!";
+  $("ovText").textContent = "The portal folds shut behind you. Deeper down, the temple rearranges itself — bigger halls, faster wraiths, richer gems."
+    + (gemBonus ? " Flawless haul: every gem claimed (+250)." : "");
+  $("ovStats").textContent = "SCORE " + score + " · TIME " + fmtTime(elapsed) + " · MOVES " + moves
+    + " · GEMS " + gemsGot + "/" + gemsTotal + " · BEST " + best;
+  $("ovBtn").textContent = "DESCEND TO LEVEL " + (level + 1) + " →";
+  setTimeout(() => $("overlay").classList.add("show"), 650);
+}
+function gameOver() {
+  state = "over"; sfx.lose();
+  if (score > best) { best = score; try { localStorage.setItem("lumenfall-best", best); } catch (e) {} }
+  $("ovTitle").textContent = "The light goes out…";
+  $("ovText").textContent = "The wraiths keep this floor of the temple — for now. Your lantern remembers the way: every level is seeded, so the maze you fell in is the maze you can master.";
+  $("ovStats").textContent = "REACHED LEVEL " + level + " · SCORE " + score + " · BEST " + best;
+  $("ovBtn").textContent = "LIGHT THE LANTERN AGAIN ↻";
+  setTimeout(() => $("overlay").classList.add("show"), 650);
+}
+$("ovBtn").addEventListener("click", () => {
+  if (state === "clear") { level++; startLevel(level, true); }
+  else { level = 1; startLevel(1, false); }
+});
+
+/* ---------- update ---------- */
+let lastT = performance.now();
+function update(now) {
+  const dt = Math.min((now - lastT) / 1000, 0.05); lastT = now;
+  if (state === "play") {
+    elapsed += dt;
+    $("hTime").textContent = fmtTime(elapsed);
+    playerStep();
+    if (player.t < 1) {
+      player.t += dt * PLAYER_SPEED;
+      if (player.t >= 1) { player.t = 1; onArrive(); }
+    }
+    const pp = entityPos(player);
+    trail.push({ x: pp.x, y: pp.y, life: 0 });
+    if (trail.length > 42) trail.shift();
+    for (const w of wraiths) {
+      wraithStep(w);
+      if (w.t < 1) w.t = Math.min(1, w.t + dt * w.speed);
+      const wp = entityPos(w);
+      if (Math.hypot(wp.x - pp.x, wp.y - pp.y) < cell * 0.52) hurt("A wraith caught you!");
+    }
+    if (now - lastToast > 5200) $("toast").style.opacity = 0;
+  }
+  for (const p of particles) { p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 130 * dt; p.vx *= 0.985; }
+  particles = particles.filter(p => p.life < p.ttl);
+  for (const f of floaters) { f.life += dt; f.y -= 34 * dt; }
+  floaters = floaters.filter(f => f.life < 1.15);
+  for (const t of trail) t.life += dt;
+  shake = Math.max(0, shake - dt * 42);
+}
+
+/* ---------- drawing ---------- */
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function drawFloor(now) {
+  const g = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, W * 0.72);
+  g.addColorStop(0, theme.floorA); g.addColorStop(1, "#02070f");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    if ((x + y) % 2 === 0) continue;
+    ctx.fillStyle = theme.floorB;
+    ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell);
+  }
+  // start gate marker
+  ctx.save();
+  ctx.strokeStyle = theme.accent; ctx.globalAlpha = .55; ctx.lineWidth = 2;
+  ctx.setLineDash([5, 5]); ctx.lineDashOffset = -now / 60;
+  ctx.beginPath(); ctx.arc(ox + cell / 2, oy + cell / 2, cell * .34, 0, 6.283); ctx.stroke();
+  ctx.restore();
+  // torch glow pools
+  for (const t of torches) {
+    const fx = ox + (t.x + .5) * cell, fy = oy + (t.y + .5) * cell;
+    const flick = .75 + .25 * Math.sin(now / 130 + t.ph) * Math.sin(now / 47 + t.ph * 2);
+    const rg = ctx.createRadialGradient(fx, fy, 2, fx, fy, cell * 1.9 * flick);
+    rg.addColorStop(0, "rgba(251,191,36,.20)"); rg.addColorStop(1, "rgba(251,191,36,0)");
+    ctx.fillStyle = rg; ctx.fillRect(fx - cell * 2, fy - cell * 2, cell * 4, cell * 4);
+    ctx.fillStyle = "#fde68a";
+    ctx.beginPath(); ctx.arc(fx, fy - cell * .3, Math.max(2, cell * .07) * flick, 0, 6.283); ctx.fill();
+  }
+}
+function drawTraps(now) {
+  for (const t of traps) {
+    const x = ox + t.x * cell, y = oy + t.y * cell, pulse = .6 + .4 * Math.sin(now / 260 + t.ph);
+    ctx.save();
+    const rg = ctx.createRadialGradient(x + cell / 2, y + cell / 2, 2, x + cell / 2, y + cell / 2, cell * .62);
+    rg.addColorStop(0, "rgba(249,115,22," + (.5 * pulse) + ")"); rg.addColorStop(1, "rgba(249,115,22,0)");
+    ctx.fillStyle = rg; ctx.fillRect(x - cell * .2, y - cell * .2, cell * 1.4, cell * 1.4);
+    ctx.strokeStyle = "rgba(253,186,116," + (.55 + .45 * pulse) + ")";
+    ctx.lineWidth = Math.max(1.6, cell * .05); ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x + cell * .18, y + cell * .72); ctx.lineTo(x + cell * .42, y + cell * .44);
+    ctx.lineTo(x + cell * .58, y + cell * .62); ctx.lineTo(x + cell * .84, y + cell * .3);
+    ctx.moveTo(x + cell * .42, y + cell * .44); ctx.lineTo(x + cell * .3, y + cell * .2);
+    ctx.stroke(); ctx.restore();
+  }
+}
+function drawGems(now) {
+  for (const g of gems) {
+    if (g.got) continue;
+    const x = pxOf(g), y = pyOf(g) + Math.sin(now / 380 + g.ph) * cell * .07, s = cell * .21;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(now / 520 + g.ph) * .35);
+    ctx.shadowColor = "#22d3ee"; ctx.shadowBlur = 14;
+    const grad = ctx.createLinearGradient(0, -s, 0, s);
+    grad.addColorStop(0, "#ecfeff"); grad.addColorStop(.5, "#22d3ee"); grad.addColorStop(1, "#0369a1");
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * .72, 0); ctx.lineTo(0, s); ctx.lineTo(-s * .72, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0; ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-s * .72, 0); ctx.lineTo(s * .72, 0); ctx.moveTo(0, -s); ctx.lineTo(0, s); ctx.stroke();
+    ctx.restore();
+  }
+}
+function drawKey(now) {
+  if (hasKey) return;
+  const x = pxOf(keyCell), y = pyOf(keyCell) + Math.sin(now / 330) * cell * .09, s = cell * .3;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-.6 + Math.sin(now / 700) * .16);
+  ctx.shadowColor = "#f59e0b"; ctx.shadowBlur = 22;
+  ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = Math.max(3, cell * .11); ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(-s * .55, 0, s * .52, 0, 6.283); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-s * .05, 0); ctx.lineTo(s * 1.05, 0); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(s * .68, 0); ctx.lineTo(s * .68, s * .48);
+  ctx.moveTo(s * 1.02, 0); ctx.lineTo(s * 1.02, s * .62); ctx.stroke();
+  ctx.shadowBlur = 0; ctx.fillStyle = "#fff7d6";
+  ctx.beginPath(); ctx.arc(-s * .72, -s * .3, Math.max(1.6, cell * .05), 0, 6.283); ctx.fill();
+  ctx.restore();
+  if (Math.random() < .25) particles.push({ x: x + (Math.random() - .5) * cell, y: y + (Math.random() - .5) * cell,
+    vx: 0, vy: -26, life: 0, ttl: .8, r: 1.8, color: "#fde68a" });
+}
+function drawPortal(now) {
+  const x = pxOf(portalCell), y = pyOf(portalCell), s = cell * .46;
+  ctx.save(); ctx.translate(x, y);
+  const open = hasKey;
+  const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, s * 2.1);
+  rg.addColorStop(0, open ? "rgba(167,243,208,.5)" : "rgba(148,163,184,.28)");
+  rg.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = rg; ctx.fillRect(-s * 2.2, -s * 2.2, s * 4.4, s * 4.4);
+  // stone arch
+  ctx.strokeStyle = open ? "#a7f3d0" : "#94a3b8"; ctx.lineWidth = Math.max(3.4, cell * .13);
+  ctx.shadowColor = open ? "#34d399" : "#64748b"; ctx.shadowBlur = open ? 24 : 8;
+  ctx.beginPath(); ctx.arc(0, s * .42, s, Math.PI, 0); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-s, s * .42); ctx.lineTo(-s, s * .92);
+  ctx.moveTo(s, s * .42); ctx.lineTo(s, s * .92); ctx.stroke();
+  // swirling door
+  ctx.shadowBlur = 0;
+  for (let i = 0; i < 3; i++) {
+    ctx.strokeStyle = open ? ["#6ee7b7", "#2dd4bf", "#fef9c3"][i] : ["#64748b", "#475569", "#94a3b8"][i];
+    ctx.globalAlpha = .85 - i * .2; ctx.lineWidth = Math.max(2, cell * .07);
+    ctx.beginPath();
+    ctx.arc(0, s * .18, s * (.72 - i * .2), now / (420 + i * 190) + i * 2.1, now / (420 + i * 190) + i * 2.1 + 4.2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  if (!open) { // padlock
+    ctx.fillStyle = "#fbbf24"; ctx.shadowColor = "#f59e0b"; ctx.shadowBlur = 14;
+    roundRect(-s * .3, -s * .02, s * .6, s * .52, s * .1); ctx.fill();
+    ctx.shadowBlur = 0; ctx.strokeStyle = "#fde68a"; ctx.lineWidth = Math.max(2.4, cell * .08);
+    ctx.beginPath(); ctx.arc(0, -s * .02, s * .24, Math.PI, 0); ctx.stroke();
+    ctx.fillStyle = "#451a03"; ctx.beginPath(); ctx.arc(0, s * .2, s * .09, 0, 6.283); ctx.fill();
+    ctx.fillRect(-s * .035, s * .2, s * .07, s * .17);
+  } else if (Math.random() < .5) {
+    particles.push({ x: x + (Math.random() - .5) * cell * 1.3, y: y + cell * .4, vx: 0, vy: -38,
+      life: 0, ttl: 1, r: 2, color: "#a7f3d0" });
+  }
+  ctx.restore();
+}
+function drawWalls() {
+  ctx.save();
+  ctx.lineCap = "round";
+  // deep under-glow pass
+  ctx.strokeStyle = theme.wallDeep; ctx.globalAlpha = .5;
+  ctx.lineWidth = Math.max(7, cell * .3); ctx.shadowColor = theme.wall; ctx.shadowBlur = 16;
+  wallPath(); ctx.stroke();
+  // bright core pass
+  ctx.globalAlpha = 1; ctx.strokeStyle = theme.wall;
+  ctx.lineWidth = Math.max(3.4, cell * .15); ctx.shadowBlur = 10;
+  wallPath(); ctx.stroke();
+  // pale crest
+  ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = Math.max(1.2, cell * .045); ctx.shadowBlur = 0;
+  wallPath(); ctx.stroke();
+  ctx.restore();
+}
+function wallPath() {
+  ctx.beginPath();
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const c = cells[y * cols + x], X = ox + x * cell, Y = oy + y * cell;
+    if (c.walls[0]) { ctx.moveTo(X, Y); ctx.lineTo(X + cell, Y); }
+    if (c.walls[3]) { ctx.moveTo(X, Y); ctx.lineTo(X, Y + cell); }
+    if (x === cols - 1 && c.walls[1]) { ctx.moveTo(X + cell, Y); ctx.lineTo(X + cell, Y + cell); }
+    if (y === rows - 1 && c.walls[2]) { ctx.moveTo(X, Y + cell); ctx.lineTo(X + cell, Y + cell); }
+  }
+}
+function drawHint(now) {
+  if (now > hintUntil || state !== "play") return;
+  const target = hasKey ? portalCell : keyCell;
+  const path = bfsPath(player.cx, player.cy, target.x, target.y);
+  ctx.save();
+  path.forEach((c, i) => {
+    if (i === 0) return;
+    const pulse = .45 + .55 * Math.abs(Math.sin(now / 240 - i * .55));
+    ctx.fillStyle = "rgba(253,224,71," + pulse + ")";
+    ctx.shadowColor = "#f59e0b"; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(pxOf(c), pyOf(c), Math.max(2.4, cell * .09), 0, 6.283); ctx.fill();
+  });
+  ctx.restore();
+}
+function drawWraith(w, now) {
+  const p = entityPos(w), s = cell * .36, bob = Math.sin(now / 300 + w.ph) * cell * .05;
+  ctx.save(); ctx.translate(p.x, p.y + bob);
+  const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, s * 2);
+  rg.addColorStop(0, "rgba(192,132,252,.4)"); rg.addColorStop(1, "rgba(192,132,252,0)");
+  ctx.fillStyle = rg; ctx.fillRect(-s * 2, -s * 2, s * 4, s * 4);
+  ctx.shadowColor = "#a855f7"; ctx.shadowBlur = 18;
+  const grad = ctx.createLinearGradient(0, -s, 0, s);
+  grad.addColorStop(0, "#e9d5ff"); grad.addColorStop(.55, "#a855f7"); grad.addColorStop(1, "rgba(88,28,135,.25)");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, -s * .18, s * .82, Math.PI, 0);
+  const waves = 4;
+  for (let i = 0; i <= waves; i++) {
+    const wx = s * .82 - (i / waves) * s * 1.64;
+    const wy = s * .78 + Math.sin(now / 160 + w.ph + i * 1.7) * s * .16;
+    ctx.lineTo(wx, wy);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  // hungry eyes
+  const look = DIRS[w.dir];
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = "#1e1b4b";
+    ctx.beginPath(); ctx.ellipse(side * s * .34 + look.x * s * .1, -s * .3 + look.y * s * .08, s * .15, s * .24, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#f0abfc";
+    ctx.beginPath(); ctx.arc(side * s * .34 + look.x * s * .14, -s * .34 + look.y * s * .1, s * .06, 0, 6.283); ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(30,27,75,.85)"; ctx.lineWidth = Math.max(1.6, cell * .045); ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(0, s * .18, s * .2, .25, Math.PI - .25); ctx.stroke();
+  ctx.restore();
+}
+function drawPlayer(now) {
+  const p = entityPos(player), s = cell * .38;
+  const blink = now < invulnUntil && Math.floor(now / 110) % 2 === 0;
+  ctx.save(); ctx.translate(p.x, p.y);
+  if (blink) ctx.globalAlpha = .35;
+  // lantern light pool
+  const flick = .9 + .1 * Math.sin(now / 90);
+  const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, cell * 2.3 * flick);
+  rg.addColorStop(0, "rgba(253,224,71,.34)"); rg.addColorStop(.55, "rgba(245,158,11,.12)"); rg.addColorStop(1, "rgba(245,158,11,0)");
+  ctx.fillStyle = rg; ctx.fillRect(-cell * 2.4, -cell * 2.4, cell * 4.8, cell * 4.8);
+  const bob = player.t < 1 ? Math.abs(Math.sin(now / 85)) * cell * .05 : Math.sin(now / 420) * cell * .03;
+  ctx.translate(0, -bob);
+  // cloak
+  ctx.shadowColor = "#f59e0b"; ctx.shadowBlur = 16;
+  const grad = ctx.createLinearGradient(0, -s, 0, s);
+  grad.addColorStop(0, "#fde68a"); grad.addColorStop(.45, "#f59e0b"); grad.addColorStop(1, "#b45309");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(0, -s * 1.02);
+  ctx.quadraticCurveTo(s * .86, -s * .55, s * .72, s * .88);
+  ctx.quadraticCurveTo(0, s * .6, -s * .72, s * .88);
+  ctx.quadraticCurveTo(-s * .86, -s * .55, 0, -s * 1.02);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  // hood shadow + face
+  ctx.fillStyle = "#451a03";
+  ctx.beginPath(); ctx.ellipse(player.face * s * .1, -s * .38, s * .44, s * .5, 0, 0, 6.283); ctx.fill();
+  ctx.fillStyle = "#ffedd5";
+  ctx.beginPath(); ctx.ellipse(player.face * s * .14, -s * .34, s * .32, s * .38, 0, 0, 6.283); ctx.fill();
+  ctx.fillStyle = "#292524";
+  for (const side of [-1, 1]) {
+    ctx.beginPath(); ctx.arc(player.face * s * .14 + side * s * .15, -s * .4, s * .055, 0, 6.283); ctx.fill();
+  }
+  ctx.strokeStyle = "#9a3412"; ctx.lineWidth = Math.max(1.3, cell * .04); ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(player.face * s * .14, -s * .2, s * .13, .3, Math.PI - .3); ctx.stroke();
+  // scarf
+  ctx.strokeStyle = "#14b8a6"; ctx.lineWidth = Math.max(3, cell * .1);
+  ctx.beginPath(); ctx.moveTo(-s * .42, s * .06); ctx.quadraticCurveTo(0, s * .24, s * .42, s * .06); ctx.stroke();
+  // lantern in hand
+  const lx = player.face * s * .82, ly = s * .34 + Math.sin(now / 240) * s * .07;
+  ctx.strokeStyle = "#78350f"; ctx.lineWidth = Math.max(1.6, cell * .045);
+  ctx.beginPath(); ctx.moveTo(player.face * s * .4, s * .18); ctx.lineTo(lx, ly - s * .3); ctx.stroke();
+  ctx.fillStyle = "#fef9c3"; ctx.shadowColor = "#fde047"; ctx.shadowBlur = 22;
+  roundRect(lx - s * .2, ly - s * .3, s * .4, s * .52, s * .1); ctx.fill();
+  ctx.shadowBlur = 0; ctx.strokeStyle = "#92400e"; ctx.lineWidth = Math.max(1.6, cell * .05);
+  roundRect(lx - s * .2, ly - s * .3, s * .4, s * .52, s * .1); ctx.stroke();
+  if (hasKey) { // the key rides on the belt
+    ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = Math.max(2, cell * .06);
+    ctx.beginPath(); ctx.arc(-player.face * s * .5, s * .42, s * .16, 0, 6.283); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-player.face * s * .5, s * .58); ctx.lineTo(-player.face * s * .5, s * .86); ctx.stroke();
+  }
+  ctx.restore();
+}
+function draw(now) {
+  ctx.save();
+  if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+  drawFloor(now);
+  // fading golden trail
+  for (const t of trail) {
+    ctx.fillStyle = "rgba(251,191,36," + Math.max(0, .16 - t.life * .22) + ")";
+    ctx.beginPath(); ctx.arc(t.x, t.y, cell * .3, 0, 6.283); ctx.fill();
+  }
+  drawTraps(now);
+  drawHint(now);
+  drawGems(now);
+  drawPortal(now);
+  drawKey(now);
+  drawWalls();
+  for (const w of wraiths) drawWraith(w, now);
+  drawPlayer(now);
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, 1 - p.life / p.ttl);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = "center";
+  ctx.font = "900 " + Math.max(14, cell * .5) + "px 'Avenir Next', system-ui, sans-serif";
+  for (const f of floaters) {
+    ctx.globalAlpha = Math.max(0, 1 - f.life / 1.15);
+    ctx.lineWidth = 4; ctx.strokeStyle = "rgba(2,10,20,.8)";
+    ctx.strokeText(f.txt, f.x, f.y);
+    ctx.fillStyle = f.color; ctx.fillText(f.txt, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+  if (state === "pause") {
+    ctx.fillStyle = "rgba(2,8,20,.55)"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#fef9c3"; ctx.font = "900 44px 'Avenir Next', system-ui, sans-serif";
+    ctx.fillText("PAUSED", W / 2, H / 2);
+    ctx.font = "700 17px 'Avenir Next', system-ui, sans-serif"; ctx.fillStyle = "#bae6fd";
+    ctx.fillText("Press P to keep exploring", W / 2, H / 2 + 36);
+  }
+  ctx.restore();
+}
+function frame(now) { update(now); draw(now); requestAnimationFrame(frame); }
+
+/* ---------- starfield backdrop ---------- */
+(function stars() {
+  const sc = $("stars"), sx = sc.getContext("2d");
+  function paint() {
+    sc.width = innerWidth; sc.height = innerHeight;
+    const rnd = mulberry32(1234567);
+    for (let i = 0; i < 170; i++) {
+      sx.globalAlpha = .25 + rnd() * .75;
+      sx.fillStyle = rnd() < .2 ? "#fde68a" : "#bae6fd";
+      sx.beginPath(); sx.arc(rnd() * sc.width, rnd() * sc.height, rnd() * 1.6 + .4, 0, 6.283); sx.fill();
+    }
+  }
+  paint(); addEventListener("resize", paint);
+})();
+
+/* ---------- input: keys, pad, swipe ---------- */
+const KEYMAP = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 };
+function pressDir(d) {
+  queuedDir = d;
+  if (!held.includes(d)) held.push(d);
+}
+function releaseDir(d) { held = held.filter(x => x !== d); }
+addEventListener("keydown", e => {
+  if (e.code in KEYMAP) { e.preventDefault(); if (!e.repeat) pressDir(KEYMAP[e.code]); return; }
+  if (e.code === "KeyH") useHint();
+  else if (e.code === "KeyM") { muted = !muted; toast(muted ? "Sound off." : "Sound on."); }
+  else if (e.code === "KeyP" && (state === "play" || state === "pause")) {
+    state = state === "play" ? "pause" : "play"; lastT = performance.now();
+  }
+  else if (e.code === "KeyR" && state === "play") { toast("The temple reshuffles… same seed, fresh nerve."); startLevel(level, true); }
+  else if ((e.code === "Enter" || e.code === "Space") && (state === "clear" || state === "over")) {
+    e.preventDefault(); $("ovBtn").click();
+  }
+});
+addEventListener("keyup", e => { if (e.code in KEYMAP) releaseDir(KEYMAP[e.code]); });
+function useHint() {
+  if (state !== "play") return;
+  score = Math.max(0, score - 25); syncHud();
+  hintUntil = performance.now() + 2600;
+  toast(hasKey ? "The lantern traces the way to the portal." : "The lantern traces the way to the key.");
+  beep(1568, .2, "sine", .045, 2093);
+}
+$("hintBtn").addEventListener("click", useHint);
+document.querySelectorAll("#pad button[data-dir]").forEach(btn => {
+  const [dx, dy] = btn.dataset.dir.split(",").map(Number);
+  const d = DIRS.findIndex(v => v.x === dx && v.y === dy);
+  const on = e => { e.preventDefault(); pressDir(d); };
+  const off = e => { e.preventDefault(); releaseDir(d); };
+  btn.addEventListener("pointerdown", on);
+  btn.addEventListener("pointerup", off);
+  btn.addEventListener("pointerleave", off);
+  btn.addEventListener("pointercancel", off);
+});
+let touchStart = null;
+cv.addEventListener("touchstart", e => { touchStart = e.touches[0]; }, { passive: true });
+cv.addEventListener("touchmove", e => {
+  if (!touchStart) return;
+  const t = e.touches[0], dx = t.clientX - touchStart.clientX, dy = t.clientY - touchStart.clientY;
+  if (Math.hypot(dx, dy) > 26) {
+    pressDir(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0));
+    touchStart = t;
+  }
+}, { passive: true });
+cv.addEventListener("touchend", () => { held = []; touchStart = null; });
+
+/* ---------- go: live the instant the page opens ---------- */
+startLevel(1, false);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
